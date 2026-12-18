@@ -35,7 +35,7 @@ It then opens full screen from its own icon, like any other app.
 - **Home:** what's due next, next income, what's left after bills, and each payday.
 - **Payments:** Upcoming, History and Everything. Tick each bill once it's paid.
 - **Bills:** every bill with its cost per month, and the timeline.
-- **Edit:** add or change your income and bills. Use **+ Price change** under a bill when its price goes up or down from a date, and **One-off changes** for a single different payday or bill (a short pay week, time off with no pay, or one bigger bill).
+- **Edit:** add or change your income and bills. Use **+ Price change** under a bill when its price goes up or down from a date (when that date comes, the app asks you to accept the new price, keep the old one, or be reminded tomorrow), and **One-off changes** for a single different payday or bill (a short pay week, time off with no pay, or one bigger bill).
 - **Settings:** light or dark mode, how many months to show, currency, backups and printing.
 
 ## Your data

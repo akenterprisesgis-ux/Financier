@@ -136,6 +136,14 @@ main { padding: 16px; }
 .group .item.danger { color: var(--bad); }
 .toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
 .eitem { display: flex; flex-direction: column; gap: 4px; }
+.pricemsg { margin: 4px 0 14px; line-height: 1.5; }
+.pricecompare { display: flex; align-items: center; gap: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+.pricecompare .arrow { font-size: 22px; color: var(--muted); }
+.pricecompare #priceOld { color: var(--muted); text-decoration: line-through; }
+.pricebtns { display: flex; flex-direction: column; gap: 8px; }
+.pricebtns button { padding: 12px; font-size: 15px; }
+.pricebtns button.link { align-self: center; }
+.accepted { color: var(--ok); font-size: 12px; font-weight: 600; }
 .changerow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 2px 0 4px 8px; border-left: 2px solid var(--line); }
 .changerow[hidden], .addchange[hidden] { display: none; }
 .changerow input { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--input); color: var(--fg); width: 9em; }
@@ -297,6 +305,19 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     </div>
   </div>
 
+  <div class="sheetback noprint" id="priceSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="priceTitle">
+      <div class="sheethead"><h2 id="priceTitle">Price change</h2><span class="hint" id="priceCount"></span></div>
+      <p class="pricemsg" id="priceMsg"></p>
+      <div class="pricecompare"><div><div class="label">Was</div><div class="big" id="priceOld"></div></div><div class="arrow">→</div><div><div class="label">Now</div><div class="big" id="priceNew"></div></div></div>
+      <div class="pricebtns">
+        <button type="button" class="primary" id="priceAccept">Accept new price</button>
+        <button type="button" id="priceKeep">Keep the old price</button>
+        <button type="button" class="link" id="priceLater">Remind me tomorrow</button>
+      </div>
+    </div>
+  </div>
+
   <nav class="tabbar noprint" aria-label="Sections">
     <button type="button" data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Home</span></button>
     <button type="button" data-go="payments"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m8.5 15 2 2 4-4"/></svg><span>Payments</span></button>
@@ -426,11 +447,12 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     const chAmt = el('input'); chAmt.placeholder = 'New amount'; chAmt.inputMode = 'decimal'; chAmt.value = item.changeAmount || ''; chAmt.setAttribute('aria-label', 'New amount');
     const chDate = el('input'); chDate.type = 'date'; chDate.value = item.changeFrom || ''; chDate.setAttribute('aria-label', 'New amount starts on');
     const chX = el('button', 'link', 'Remove'); chX.type = 'button';
-    ch.append(el('span', 'hint', 'Changes to'), chAmt, el('span', 'hint', 'from'), chDate, chX);
+    const acc = el('span', 'accepted', '\u2713 Accepted'); acc.hidden = !item.changeAccepted;
+    ch.append(el('span', 'hint', 'Changes to'), chAmt, el('span', 'hint', 'from'), chDate, chX, acc);
     const chToggle = el('button', 'link addchange', '+ Price change'); chToggle.type = 'button';
     const hasChange = !!(item.changeAmount || item.changeFrom);
     ch.hidden = !hasChange; chToggle.hidden = hasChange;
-    const chSync = () => { item.changeAmount = chAmt.value; item.changeFrom = chDate.value; changed(); };
+    const chSync = () => { item.changeAmount = chAmt.value; item.changeFrom = chDate.value; delete item.changeAccepted; delete item.changeSnooze; acc.hidden = true; changed(); };
     chAmt.addEventListener('input', chSync); chDate.addEventListener('input', chSync);
     chToggle.addEventListener('click', () => { ch.hidden = false; chToggle.hidden = true; chAmt.focus(); });
     chX.addEventListener('click', () => { delete item.changeAmount; delete item.changeFrom; renderEditor(); changed(); });
@@ -762,9 +784,9 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
 
   // ---------- keep up with the date ----------
   let shownDay = isoToday();
-  const checkDay = () => { const d = isoToday(); if (d !== shownDay) { shownDay = d; renderViews(); } };
+  const checkDay = () => { const d = isoToday(); if (d !== shownDay) { shownDay = d; renderViews(); checkPriceChanges(); } };
   setInterval(checkDay, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkDay(); if (document.getElementById('priceSheet').hidden) checkPriceChanges(); } });
 
   // ---------- buttons ----------
   const downloadText = (text, name, type) => {
@@ -788,7 +810,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   document.getElementById('importFile').addEventListener('change', (e) => {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
-    r.onload = () => { try { const v = JSON.parse(r.result); state = Object.assign(blank(), v); state.income = state.income || []; state.bills = state.bills || []; applyTheme(); renderEditor(); changed(); toast('Backup restored'); } catch (err) { toast('That file isn’t a calendar backup'); } };
+    r.onload = () => { try { const v = JSON.parse(r.result); state = Object.assign(blank(), v); state.income = state.income || []; state.bills = state.bills || []; applyTheme(); renderEditor(); changed(); toast('Backup restored'); setTimeout(checkPriceChanges, 300); } catch (err) { toast('That file isn’t a calendar backup'); } };
     r.readAsText(f); e.target.value = '';
   });
   document.getElementById('btnExample2').addEventListener('click', () => document.getElementById('btnExample').click());
@@ -823,6 +845,51 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   }
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
   window.addEventListener('hashchange', () => go(location.hash.slice(1), true));
+
+  // ---------- price change reminders ----------
+  let priceQueue = [];
+  function dueChanges() {
+    const todayIso = iso(isoToday());
+    const out = [];
+    const scan = (list, kind) => list.forEach((it, i) => {
+      const from = parse(it.changeFrom), na = amounts(it.changeAmount);
+      if (from == null || !na.length || it.changeAccepted) return;
+      if (from > isoToday()) return;
+      if (it.changeSnooze && it.changeSnooze >= todayIso) return;
+      out.push({ it, kind, name: (it.name || '').trim() || (kind === 'income' ? 'Income ' + (i + 1) : 'Bill ' + (i + 1)) });
+    });
+    scan(state.income, 'income'); scan(state.bills, 'bill');
+    return out;
+  }
+  const showAmount = (s2) => { const a = amounts(s2); return !a.length ? '\u2014' : a.length > 1 ? a.map(money).join(', ') : money(a[0]); };
+  function showNextPrice() {
+    const sheet = document.getElementById('priceSheet');
+    if (!priceQueue.length) { sheet.hidden = true; return; }
+    const p = priceQueue[0];
+    const from = parse(p.it.changeFrom);
+    const started = from === isoToday() ? 'today' : `on ${fmtDay(from)}`;
+    document.getElementById('priceTitle').textContent = p.kind === 'income' ? 'Pay change' : 'Price change';
+    document.getElementById('priceMsg').textContent = `${p.name} ${p.kind === 'income' ? 'changes' : 'goes'} to its new amount ${started}. Accept it to keep using the new amount from now on.`;
+    document.getElementById('priceOld').textContent = showAmount(p.it.amount);
+    document.getElementById('priceNew').textContent = showAmount(p.it.changeAmount);
+    document.getElementById('priceCount').textContent = priceQueue.length > 1 ? `1 of ${priceQueue.length}` : '';
+    sheet.hidden = false;
+  }
+  function checkPriceChanges() { priceQueue = dueChanges(); showNextPrice(); }
+  document.getElementById('priceAccept').addEventListener('click', () => {
+    const p = priceQueue.shift(); if (!p) return;
+    p.it.changeAccepted = true; delete p.it.changeSnooze;
+    renderEditor(); changed(); toast(`${p.name} is now ${showAmount(p.it.changeAmount)}`); showNextPrice();
+  });
+  document.getElementById('priceKeep').addEventListener('click', () => {
+    const p = priceQueue.shift(); if (!p) return;
+    delete p.it.changeAmount; delete p.it.changeFrom; delete p.it.changeAccepted; delete p.it.changeSnooze;
+    renderEditor(); changed(); toast(`${p.name} stays at ${showAmount(p.it.amount)}`); showNextPrice();
+  });
+  document.getElementById('priceLater').addEventListener('click', () => {
+    const p = priceQueue.shift(); if (!p) return;
+    p.it.changeSnooze = iso(isoToday()); changed(); showNextPrice();
+  });
 
   // ---------- install button ----------
   const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
@@ -903,6 +970,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   renderEditor();
   renderViews();
   go(location.hash.slice(1) || 'home', true);
+  checkPriceChanges();
 })();
 </script>
 </body>
