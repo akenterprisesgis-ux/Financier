@@ -135,6 +135,20 @@ main { padding: 16px; }
 .group .item select { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--input); color: var(--fg); }
 .group .item.danger { color: var(--bad); }
 .toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
+.eitem { display: flex; flex-direction: column; gap: 4px; }
+.changerow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 2px 0 4px 8px; border-left: 2px solid var(--line); }
+.changerow[hidden], .addchange[hidden] { display: none; }
+.changerow input { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--input); color: var(--fg); width: 9em; }
+.changerow input[type="date"] { width: auto; }
+button.link { border: none; background: none; color: var(--muted); padding: 2px 4px; font-size: 13px; text-decoration: underline; cursor: pointer; align-self: flex-start; }
+.orow { display: grid; grid-template-columns: 1.4fr 1.1fr 0.9fr 1.3fr auto; gap: 6px; align-items: center; }
+.orow input, .orow select { font: inherit; font-size: 14px; width: 100%; min-width: 0; padding: 7px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--input); color: var(--fg); }
+@media (max-width: 640px) {
+  .orow { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .orow > select { grid-column: 1 / -1; }
+  .orow > input:nth-of-type(3) { grid-column: 1 / 2; }
+  .orow .x { grid-column: 2; justify-self: end; }
+}
 .appbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .appbar-text { min-width: 0; }
 .installbtn { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-top: 2px; padding: 8px 14px; border-radius: 999px; border: none; background: var(--fg); color: var(--bg); font-weight: 600; font-size: 14px; }
@@ -232,10 +246,16 @@ main { padding: 16px; }
         </div>
         <div>
           <h3>Bills</h3>
-          <p class="hint">For the date, enter any due date for that bill, past or future. The app works out the rest.</p>
+          <p class="hint">For the date, enter any due date for that bill, past or future. The app works out the rest. If a price is going up or down, tap <b>+ Price change</b> under that bill.</p>
           <div class="erow head"><span>Bill</span><span>Amount</span><span>How often</span><span>A due date (any)</span><span></span></div>
           <div class="rows" id="billRows"></div>
           <p><button type="button" id="addBill">+ Add bill</button></p>
+        </div>
+        <div>
+          <h3>One-off changes</h3>
+          <p class="hint">Change a single payday or bill without changing the rest: a short pay week, time off with no pay, or a bigger bill than usual. Use 0 for no payment that day. A date that isn't normally a payday or due date adds an extra one.</p>
+          <div class="rows" id="oneoffRows"></div>
+          <p><button type="button" id="addOneoff">+ Add a one-off change</button></p>
         </div>
         <p><button class="primary" type="button" data-go="home">Done</button></p>
       </div>
@@ -364,12 +384,14 @@ main { padding: 16px; }
     const amts = amounts(item.amount);
     if (anchor == null || !amts.length) return [];
     const out = [];
-    const amtAt = (k) => amts[((k % amts.length) + amts.length) % amts.length];
-    if (item.freq === 'once') { if (anchor >= from && anchor < to) out.push({ when: anchor, amount: amtAt(0) }); return out; }
+    const baseAt = (k) => amts[((k % amts.length) + amts.length) % amts.length];
+    const chFrom = parse(item.changeFrom), chAmts = amounts(item.changeAmount);
+    const amtFor = (k, t) => (chFrom != null && chAmts.length && t >= chFrom ? chAmts[((k % chAmts.length) + chAmts.length) % chAmts.length] : baseAt(k));
+    if (item.freq === 'once') { if (anchor >= from && anchor < to) out.push({ when: anchor, amount: amtFor(0, anchor) }); return out; }
     if (item.freq === 'week' || item.freq === 'fortnight') {
       const step = (item.freq === 'week' ? 7 : 14) * DAY;
       const kStart = Math.ceil((from - anchor) / step);
-      for (let k = kStart; anchor + k * step < to; k++) out.push({ when: anchor + k * step, amount: amtAt(k) });
+      for (let k = kStart; anchor + k * step < to; k++) out.push({ when: anchor + k * step, amount: amtFor(k, anchor + k * step) });
       return out;
     }
     const n = { month: 1, '2month': 2, quarter: 3, '6month': 6, year: 12 }[item.freq] || 1;
@@ -377,7 +399,7 @@ main { padding: 16px; }
     const a = new Date(anchor), f = new Date(from);
     const monthsBetween = (f.getUTCFullYear() - a.getUTCFullYear()) * 12 + (f.getUTCMonth() - a.getUTCMonth());
     let k = Math.floor(monthsBetween / n) - 1;
-    for (; ; k++) { const t = addMonths(anchor, k * n, day); if (t >= to) break; if (t >= from) out.push({ when: t, amount: amtAt(k) }); }
+    for (; ; k++) { const t = addMonths(anchor, k * n, day); if (t >= to) break; if (t >= from) out.push({ when: t, amount: amtFor(k, t) }); }
     return out;
   }
 
@@ -397,13 +419,57 @@ main { padding: 16px; }
     x.addEventListener('click', () => { list.splice(idx, 1); renderEditor(); changed(); });
     if (!item.freq) item.freq = freq.value;
     row.append(name, amt, freq, date, x);
-    return row;
+    name.addEventListener('change', renderOneoffs);
+    // price change: a new amount from a date onwards
+    const wrap = el('div', 'eitem');
+    const ch = el('div', 'changerow');
+    const chAmt = el('input'); chAmt.placeholder = 'New amount'; chAmt.inputMode = 'decimal'; chAmt.value = item.changeAmount || ''; chAmt.setAttribute('aria-label', 'New amount');
+    const chDate = el('input'); chDate.type = 'date'; chDate.value = item.changeFrom || ''; chDate.setAttribute('aria-label', 'New amount starts on');
+    const chX = el('button', 'link', 'Remove'); chX.type = 'button';
+    ch.append(el('span', 'hint', 'Changes to'), chAmt, el('span', 'hint', 'from'), chDate, chX);
+    const chToggle = el('button', 'link addchange', '+ Price change'); chToggle.type = 'button';
+    const hasChange = !!(item.changeAmount || item.changeFrom);
+    ch.hidden = !hasChange; chToggle.hidden = hasChange;
+    const chSync = () => { item.changeAmount = chAmt.value; item.changeFrom = chDate.value; changed(); };
+    chAmt.addEventListener('input', chSync); chDate.addEventListener('input', chSync);
+    chToggle.addEventListener('click', () => { ch.hidden = false; chToggle.hidden = true; chAmt.focus(); });
+    chX.addEventListener('click', () => { delete item.changeAmount; delete item.changeFrom; renderEditor(); changed(); });
+    wrap.append(row, ch, chToggle);
+    return wrap;
+  }
+
+  // one-off changes: a single payday or bill with a different amount
+  function renderOneoffs() {
+    state.oneoffs = Array.isArray(state.oneoffs) ? state.oneoffs : [];
+    const box = document.getElementById('oneoffRows'); if (!box) return;
+    box.replaceChildren();
+    const targets = [];
+    state.income.forEach((it, i) => targets.push(['income|' + ((it.name || '').trim() || 'Income ' + (i + 1)), 'Income: ' + ((it.name || '').trim() || 'Income ' + (i + 1))]));
+    state.bills.forEach((it, i) => targets.push(['bill|' + ((it.name || '').trim() || 'Bill ' + (i + 1)), 'Bill: ' + ((it.name || '').trim() || 'Bill ' + (i + 1))]));
+    state.oneoffs.forEach((o, idx) => {
+      const row = el('div', 'orow');
+      const sel = el('select'); sel.setAttribute('aria-label', 'Which income or bill');
+      sel.appendChild(new Option('Choose\u2026', ''));
+      for (const [v, l] of targets) sel.appendChild(new Option(l, v));
+      if (o.target && !targets.some(([v]) => v === o.target)) sel.appendChild(new Option(o.target.split('|').slice(1).join('|') + ' (renamed or removed)', o.target));
+      sel.value = o.target || '';
+      const date = el('input'); date.type = 'date'; date.value = o.date || ''; date.setAttribute('aria-label', 'Date');
+      const amt = el('input'); amt.placeholder = 'Amount (0 = none)'; amt.inputMode = 'decimal'; amt.value = o.amount == null ? '' : o.amount; amt.setAttribute('aria-label', 'Amount that day');
+      const note = el('input'); note.placeholder = 'Note, e.g. Christmas break'; note.value = o.note || ''; note.setAttribute('aria-label', 'Note');
+      const x = el('button', 'x', '\u2715'); x.type = 'button'; x.setAttribute('aria-label', 'Remove');
+      const sync = () => { o.target = sel.value; o.date = date.value; o.amount = amt.value; o.note = note.value; changed(); };
+      sel.addEventListener('change', sync); [date, amt, note].forEach((i) => i.addEventListener('input', sync));
+      x.addEventListener('click', () => { state.oneoffs.splice(idx, 1); renderOneoffs(); changed(); });
+      row.append(sel, date, amt, note, x);
+      box.appendChild(row);
+    });
   }
   function renderEditor() {
     const ir = document.getElementById('incomeRows'); ir.replaceChildren();
     state.income.forEach((it, i) => ir.appendChild(editorRow(state.income, it, i, 'income')));
     const br = document.getElementById('billRows'); br.replaceChildren();
     state.bills.forEach((it, i) => br.appendChild(editorRow(state.bills, it, i, 'bill')));
+    renderOneoffs();
     document.getElementById('monthsAhead').value = String(state.monthsAhead || 6);
     document.getElementById('currency').value = state.currency || '$';
     document.getElementById('title').textContent = state.title || 'My finance calendar';
@@ -432,6 +498,19 @@ main { padding: 16px; }
     const billRows = [], incRows = [];
     bills.forEach((b, i) => occurrences(b, genStart, winEnd + 62 * DAY).forEach((o) => billRows.push({ ...o, name: nameOf(b, i, 'bill'), freq: b.freq, key: 'b' + i })));
     incomes.forEach((b, i) => occurrences(b, genStart, winEnd + 62 * DAY).forEach((o) => incRows.push({ ...o, name: nameOf(b, i, 'income'), freq: b.freq, key: 'i' + i, isIn: true })));
+    for (const o of (Array.isArray(state.oneoffs) ? state.oneoffs : [])) {
+      const t = parse(o.date); const a = parseFloat(String(o.amount ?? '').replace(/[^0-9.\-]/g, ''));
+      if (!o.target || t == null || isNaN(a)) continue;
+      const kind = o.target.split('|')[0], nm = o.target.split('|').slice(1).join('|');
+      const list = kind === 'income' ? incRows : billRows;
+      const hit = list.find((r) => r.name === nm && r.when === t);
+      const note = (o.note || '').trim() || 'One-off change';
+      if (hit) { hit.amount = a; hit.note = note; hit.changed = true; }
+      else {
+        const like = list.find((r) => r.name === nm);
+        list.push({ when: t, amount: a, name: nm, freq: 'once', key: like ? like.key : (kind === 'income' ? 'ix' : 'bx'), isIn: kind === 'income', note, changed: true });
+      }
+    }
     billRows.sort((a, b) => a.when - b.when); incRows.sort((a, b) => a.when - b.when);
     const inWin = (r) => r.when >= winStart && r.when < winEnd;
     const ahead = (r) => r.when >= today && r.when < winEnd;
@@ -464,16 +543,16 @@ main { padding: 16px; }
     // cards
     const cards = document.getElementById('cards');
     const card = (label, big, sub, cls) => { const c = el('div', 'card'); c.append(el('div', 'label', label), el('div', 'big' + (cls ? ' ' + cls : ''), big), el('div', 'sub', sub)); cards.appendChild(c); };
-    const ni = incRows.find((r) => r.when >= today);
+    const ni = incRows.find((r) => r.when >= today && r.amount > 0);
 
     // next bills due: every bill on the next day that has an unpaid bill
     {
       const box = document.getElementById('nextCard');
-      const up = billRows.filter((r) => r.when >= today && !isPaid(r));
+      const up = billRows.filter((r) => r.when >= today && !isPaid(r) && r.amount > 0);
       if (!up.length) box.appendChild(el('p', 'nexttitle', bills.length ? 'No bills coming up' : 'Add a bill to see what\u2019s due next'));
       else {
         const day = up[0].when;
-        const group = billRows.filter((r) => r.when === day && !isPaid(r));
+        const group = billRows.filter((r) => r.when === day && !isPaid(r) && r.amount > 0);
         const total = round(group.reduce((s2, r) => s2 + r.amount, 0));
         const diff = Math.round((day - today) / DAY);
         const head = el('div', 'nexthead');
@@ -482,8 +561,8 @@ main { padding: 16px; }
         for (const b of group) { const r = el('div', 'row'); const dot = el('div', 'dot'); dot.style.background = color(b); r.append(el('div', 'day', DAYS[new Date(b.when).getUTCDay()]), dot, el('div', null, b.name), el('div', 'amt', money(b.amount))); box.appendChild(r); }
         const inc = incRows.find((p) => p.when === day && p.amount > 0);
         if (inc) { const r = el('div', 'row inrow'); const dot = el('div', 'dot'); dot.style.background = 'var(--ok)'; r.append(el('div', 'day', ''), dot, el('div', null, `${inc.name} comes in the same day`), el('div', 'amt in', '+' + money(inc.amount))); box.appendChild(r); }
-        const nx = billRows.find((r) => r.when > day && !isPaid(r));
-        if (nx) { const g2 = billRows.filter((r) => r.when === nx.when && !isPaid(r)); box.appendChild(el('div', 'after', `After that: ${fmtDay(nx.when)} \u00b7 ${g2.map((r) => r.name).join(', ')} \u00b7 ${money(round(g2.reduce((s2, r) => s2 + r.amount, 0)))}`)); }
+        const nx = billRows.find((r) => r.when > day && !isPaid(r) && r.amount > 0);
+        if (nx) { const g2 = billRows.filter((r) => r.when === nx.when && !isPaid(r) && r.amount > 0); box.appendChild(el('div', 'after', `After that: ${fmtDay(nx.when)} \u00b7 ${g2.map((r) => r.name).join(', ')} \u00b7 ${money(round(g2.reduce((s2, r) => s2 + r.amount, 0)))}`)); }
       }
     }
 
@@ -493,10 +572,13 @@ main { padding: 16px; }
     {
       const tb = document.getElementById('billTable');
       const list = bills.map((b, i) => {
-        const a = amounts(b.amount); const avg = a.reduce((x, y) => x + y, 0) / a.length;
+        const chFrom = parse(b.changeFrom), chA = amounts(b.changeAmount);
+        const changedNow = chFrom != null && chA.length && today >= chFrom;
+        const a = changedNow ? chA : amounts(b.amount); const avg = a.reduce((x, y) => x + y, 0) / a.length;
+        const upcomingChange = chFrom != null && chA.length && today < chFrom;
         const pm = avg * (TPY[b.freq] || 0) / 12;
         const next = billRows.find((r) => r.key === 'b' + i && r.when >= today);
-        return { key: 'b' + i, name: nameOf(b, i, 'bill'), amount: a.length > 1 ? 'Varies' : money(a[0]), freq: FREQ_LABEL[b.freq] || '', next, pm };
+        return { key: 'b' + i, name: nameOf(b, i, 'bill'), amount: (a.length > 1 ? 'Varies' : money(a[0])) + (upcomingChange ? ` \u2192 ${chA.length > 1 ? 'varies' : money(chA[0])} from ${fmtDay(chFrom)}` : ''), freq: FREQ_LABEL[b.freq] || '', next, pm };
       }).sort((x, y) => y.pm - x.pm);
       for (const b of list) {
         perMonth += b.pm;
@@ -527,7 +609,7 @@ main { padding: 16px; }
       const c = el('div', 'month');
       const h = el('div', 'mhead'); h.append(el('div', 'mname', `${p.name} ${fmtDay(p.when)}`), el('div', 'mtotal in', '+' + money(p.amount)));
       c.appendChild(h);
-      c.appendChild(el('div', 'sub', `Covers ${fmtDay(p.when)} to ${fmtDay(end - DAY)}`));
+      c.appendChild(el('div', 'sub', `Covers ${fmtDay(p.when)} to ${fmtDay(end - DAY)}` + (p.changed ? ` \u00b7 ${p.note}` : '')));
       for (const b of due) {
         const r = el('div', 'row' + (b.when < today ? ' past' : ''));
         const dot = el('div', 'dot'); dot.style.background = color(b);
@@ -579,6 +661,7 @@ main { padding: 16px; }
         const r = el('div', 'row' + (p.isIn ? ' inrow' : ' withtick') + (p.when < today && !paidNow ? ' past' : ''));
         const dot = el('div', 'dot'); dot.style.background = color(p);
         const nm = el('div', null, p.name);
+        if (p.changed) nm.appendChild(el('span', 'tag', p.note));
         if (paidNow) nm.appendChild(el('span', 'tag paid', 'Paid'));
         else if (!p.isIn && p.when < today) nm.appendChild(el('span', 'tag', 'Due'));
         else if (!p.isIn && (wd === 0 || wd === 6)) nm.appendChild(el('span', 'tag', 'Weekend'));
@@ -719,6 +802,7 @@ main { padding: 16px; }
     renderEditor(); changed();
   });
   document.getElementById('addIncome').addEventListener('click', () => { state.income.push({ name: '', amount: '', freq: 'fortnight', date: '' }); renderEditor(); changed(); const r = document.querySelectorAll('#incomeRows .erow input'); if (r.length) r[r.length - 3].focus(); });
+  document.getElementById('addOneoff').addEventListener('click', () => { state.oneoffs = Array.isArray(state.oneoffs) ? state.oneoffs : []; state.oneoffs.push({ target: '', date: '', amount: '', note: '' }); renderOneoffs(); changed(); const r = document.querySelectorAll('#oneoffRows .orow select'); if (r.length) r[r.length - 1].focus(); });
   document.getElementById('addBill').addEventListener('click', () => { state.bills.push({ name: '', amount: '', freq: 'month', date: '' }); renderEditor(); changed(); const r = document.querySelectorAll('#billRows .erow input'); if (r.length) r[r.length - 3].focus(); });
   document.getElementById('monthsAhead').addEventListener('change', (e) => { state.monthsAhead = Number(e.target.value); changed(); });
   document.getElementById('currency').addEventListener('change', (e) => { state.currency = e.target.value; changed(); });
