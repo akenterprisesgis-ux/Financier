@@ -32,6 +32,9 @@ It then opens full screen from its own icon, like any other app.
 
 ## Using it
 
+New users get a short welcome tour the first time they open the app. It can be shown again from **Settings**.
+
+
 - **Home:** what's due next, next income, what's left after bills, and each payday.
 - **Payments:** Upcoming, History and Everything. Tick each bill once it's paid.
 - **Bills:** every bill with its cost per month, and the timeline.

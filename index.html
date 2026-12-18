@@ -144,6 +144,27 @@ main { padding: 16px; }
 .pricebtns button { padding: 12px; font-size: 15px; }
 .pricebtns button.link { align-self: center; }
 .accepted { color: var(--ok); font-size: 12px; font-weight: 600; }
+.intro { position: fixed; inset: 0; z-index: 30; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; padding: calc(16px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; }
+.intro[hidden] { display: none; }
+.introtop { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
+.introstep { font-size: 13px; color: var(--muted); }
+.introslide { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6px; touch-action: pan-y; }
+.introart { width: 148px; height: 148px; border-radius: 36px; background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
+.introart svg { width: 84px; height: 84px; fill: none; stroke: var(--fg); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.introart .accent { stroke: var(--ok); }
+.introart .fillok { fill: var(--ok); stroke: none; }
+.introart .fill1 { fill: var(--c0); stroke: none; } .introart .fill2 { fill: var(--c1); stroke: none; } .introart .fill3 { fill: var(--c2); stroke: none; } .introart .fill4 { fill: var(--c3); stroke: none; }
+.introtitle { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 28px; margin: 0; line-height: 1.2; }
+.introtext { font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 34ch; margin: 6px 0 0; }
+.introdots { display: flex; justify-content: center; gap: 8px; margin: 18px 0; }
+.introdots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); transition: width .2s, background .2s; }
+.introdots span.on { width: 22px; border-radius: 4px; background: var(--fg); }
+.introbtns { display: flex; flex-direction: column; gap: 10px; }
+.introbtns button { padding: 14px; font-size: 16px; border-radius: 12px; }
+.introbtns .row2 { display: flex; gap: 10px; }
+.introbtns button.link { align-self: center; padding: 8px; font-size: 14px; }
+.introbtns .row2 button { flex: 1; }
+@media (prefers-reduced-motion: no-preference) { .introslide.enter { animation: introIn .28s ease-out; } @keyframes introIn { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } } }
 .tiplabel { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
 .tiptitle { margin: 2px 0 6px; font-size: 20px; }
 .tipbody { margin: 0 0 16px; line-height: 1.55; }
@@ -281,6 +302,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
         <div class="item"><span>Months to show ahead</span><select id="monthsAhead"><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option></select></div>
         <div class="item"><span>Tips (once or twice a week)</span><button type="button" id="btnTips"></button></div>
         <button type="button" class="item" id="btnTipNow"><span>Show me a tip now</span><span class="chev">›</span></button>
+        <button type="button" class="item" id="btnIntro"><span>Show the welcome tour again</span><span class="chev">›</span></button>
         <div class="item"><span>Currency</span><select id="currency"><option value="$">$</option><option value="£">£</option><option value="€">€</option><option value="¥">¥</option><option value="₹">₹</option><option value="R">R</option></select></div>
       </div>
       <h3>Your data</h3>
@@ -323,6 +345,17 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
         <button type="button" class="link" id="priceLater">Remind me tomorrow</button>
       </div>
     </div>
+  </div>
+
+  <div class="intro noprint" id="intro" hidden role="dialog" aria-modal="true" aria-label="Welcome">
+    <div class="introtop"><span class="introstep" id="introStep"></span><button type="button" class="link" id="introSkip">Skip</button></div>
+    <div class="introslide" id="introSlide">
+      <div class="introart" id="introArt"></div>
+      <h2 class="introtitle" id="introTitle"></h2>
+      <p class="introtext" id="introText"></p>
+    </div>
+    <div class="introdots" id="introDots" aria-hidden="true"></div>
+    <div class="introbtns" id="introBtns"></div>
   </div>
 
   <div class="sheetback noprint" id="tipSheet" hidden>
@@ -836,11 +869,11 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   document.getElementById('btnExample2').addEventListener('click', () => document.getElementById('btnExample').click());
   document.getElementById('btnExample').addEventListener('click', () => {
     if (hasData() && !window.confirm('Replace what you’ve entered with the example?')) return;
-    const keepTheme = state.theme; state = example(); state.theme = keepTheme; renderEditor(); changed(); go('home');
+    const keepTheme = state.theme; state = example(); state.theme = keepTheme; state.introSeen = true; renderEditor(); changed(); go('home');
   });
   document.getElementById('btnClear').addEventListener('click', () => {
     if (hasData() && !window.confirm('Clear all your income and bills?')) return;
-    const keepTheme = state.theme; state = blank(); state.theme = keepTheme; state.income.push({ name: '', amount: '', freq: 'fortnight', date: '' }); state.bills.push({ name: '', amount: '', freq: 'month', date: '' });
+    const keepTheme = state.theme; state = blank(); state.theme = keepTheme; state.introSeen = true; state.income.push({ name: '', amount: '', freq: 'fortnight', date: '' }); state.bills.push({ name: '', amount: '', freq: 'month', date: '' });
     renderEditor(); changed();
   });
   document.getElementById('addIncome').addEventListener('click', () => { state.income.push({ name: '', amount: '', freq: 'fortnight', date: '' }); renderEditor(); changed(); const r = document.querySelectorAll('#incomeRows .erow input'); if (r.length) r[r.length - 3].focus(); });
@@ -911,6 +944,68 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     p.it.changeSnooze = iso(isoToday()); changed(); showNextPrice();
   });
 
+  // ---------- welcome tour for new users ----------
+  const ART = {
+    welcome: '<svg viewBox="0 0 64 64"><rect x="10" y="14" width="44" height="40" rx="7"/><path d="M10 25h44M22 9v9M42 9v9"/><circle class="fill1" cx="22" cy="35" r="3.5"/><circle class="fill2" cx="32" cy="35" r="2.5"/><circle class="fill3" cx="42" cy="35" r="4.5"/><circle class="fill4" cx="22" cy="45" r="2.5"/><circle class="fillok" cx="32" cy="45" r="5"/><circle class="fill1" cx="42" cy="45" r="2"/></svg>',
+    add: '<svg viewBox="0 0 64 64"><rect x="12" y="10" width="40" height="46" rx="6"/><path d="M21 22h22M21 31h22M21 40h12"/><circle class="fillok" cx="46" cy="46" r="9"/><path d="M46 41v10M41 46h10" style="stroke:var(--bg);stroke-width:2.4"/></svg>',
+    left: '<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="6"/><path d="M8 26h48"/><path class="accent" d="M18 40h10"/><path d="M38 40h8"/><path class="accent" d="M30 8l4 4-4 4" /><path class="accent" d="M22 12h12"/></svg>',
+    tick: '<svg viewBox="0 0 64 64"><rect x="10" y="12" width="44" height="42" rx="7"/><path d="M10 23h44M22 7v9M42 7v9"/><path class="accent" d="m22 38 7 7 13-14" style="stroke-width:3"/></svg>',
+    change: '<svg viewBox="0 0 64 64"><path d="M14 46h10l8-14 8 8 10-18"/><path class="accent" d="M44 22h6v6"/><rect x="10" y="10" width="44" height="44" rx="8"/></svg>',
+    safe: '<svg viewBox="0 0 64 64"><rect x="18" y="8" width="28" height="48" rx="6"/><path d="M28 50h8"/><rect x="25" y="27" width="14" height="11" rx="2" class="accent"/><path class="accent" d="M28 27v-3a4 4 0 0 1 8 0v3"/></svg>'
+  };
+  const INTRO = [
+    { art: 'welcome', title: 'Welcome to your finance calendar', text: 'Every bill and payday in one place. See what\u2019s due next, and what\u2019s left after each pay.' },
+    { art: 'add', title: 'Enter each bill once', text: 'Add the amount, how often it comes out, and any date it\u2019s due. The app works out every date after that, forever.' },
+    { art: 'left', title: 'Know what\u2019s left', text: 'Home shows the next bills due, and what each payday leaves you once the bills before the next pay are covered.' },
+    { art: 'tick', title: 'Tick them off', text: 'On Payments, tick each bill once it\u2019s paid. History shows the last three months, so nothing slips through.' },
+    { art: 'change', title: 'Ready for changes', text: 'Price going up? Add a price change and the app asks you on the day. One short pay or big bill? Add a one-off change.' },
+    { art: 'safe', title: 'Private, and works offline', text: 'Everything stays on this phone. Add the app to your home screen, and back up now and then in Settings.' }
+  ];
+  let introAt = 0;
+  function renderIntro() {
+    const s2 = INTRO[introAt], last = introAt === INTRO.length - 1;
+    document.getElementById('introArt').innerHTML = ART[s2.art];
+    document.getElementById('introTitle').textContent = s2.title;
+    document.getElementById('introText').textContent = s2.text;
+    document.getElementById('introStep').textContent = `${introAt + 1} of ${INTRO.length}`;
+    document.getElementById('introSkip').hidden = last;
+    const slide = document.getElementById('introSlide'); slide.classList.remove('enter'); void slide.offsetWidth; slide.classList.add('enter');
+    const dots = document.getElementById('introDots'); dots.replaceChildren();
+    INTRO.forEach((_, i) => dots.appendChild(el('span', i === introAt ? 'on' : null)));
+    const btns = document.getElementById('introBtns'); btns.replaceChildren();
+    const mk = (label, cls, fn) => { const b = el('button', cls, label); b.type = 'button'; b.addEventListener('click', fn); return b; };
+    if (!last) {
+      const row = el('div', 'row2');
+      if (introAt > 0) row.appendChild(mk('Back', null, () => { introAt--; renderIntro(); }));
+      row.appendChild(mk('Next', 'primary', () => { introAt++; renderIntro(); }));
+      btns.appendChild(row);
+    } else {
+      btns.appendChild(mk('Add my income and bills', 'primary', () => { closeIntro(); go('edit'); }));
+      btns.appendChild(mk('Try the example first', null, () => { closeIntro(); document.getElementById('btnExample').click(); }));
+      if (!standalone()) btns.appendChild(mk('Add to home screen', 'link', () => { closeIntro(); doInstall(); }));
+    }
+  }
+  function openIntro() { introAt = 0; renderIntro(); document.getElementById('intro').hidden = false; }
+  function closeIntro() { state.introSeen = true; document.getElementById('intro').hidden = true; changed(); }
+  document.getElementById('introSkip').addEventListener('click', () => { introAt = INTRO.length - 1; renderIntro(); });
+  document.getElementById('btnIntro').addEventListener('click', openIntro);
+  {
+    let sx = null;
+    const sl = document.getElementById('intro');
+    sl.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; }, { passive: true });
+    sl.addEventListener('touchend', (e) => {
+      if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+      if (Math.abs(dx) < 50) return;
+      if (dx < 0 && introAt < INTRO.length - 1) { introAt++; renderIntro(); }
+      if (dx > 0 && introAt > 0) { introAt--; renderIntro(); }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (sl.hidden) return;
+      if (e.key === 'ArrowRight' && introAt < INTRO.length - 1) { introAt++; renderIntro(); }
+      if (e.key === 'ArrowLeft' && introAt > 0) { introAt--; renderIntro(); }
+    });
+  }
+
   // ---------- tips, once or twice a week ----------
   const TIPS = [
     { id: 'oneoff', title: 'One payday or bill different?', body: 'Use One-off changes on the Edit screen for a single date: a short pay week, time off with no pay, or one bigger bill. Pick it, set the date and amount (0 for nothing), and only that day changes. Everything after goes back to normal.', go: 'edit', target: '#oneoffSection' },
@@ -951,7 +1046,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   function maybeShowTip() {
     const t = tipsState();
     if (t.off || !hasData()) return;
-    if (!document.getElementById('priceSheet').hidden || !document.getElementById('installSheet').hidden) return;
+    if (!document.getElementById('priceSheet').hidden || !document.getElementById('installSheet').hidden || !document.getElementById('intro').hidden) return;
     if (t.lastShown) { const days = Math.round((isoToday() - parse(t.lastShown)) / DAY); if (days < TIP_GAP_DAYS) return; }
     openTip(nextTip());
   }
@@ -1052,8 +1147,8 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   renderViews();
   go(location.hash.slice(1) || 'home', true);
   renderTipsSetting();
-  checkPriceChanges();
-  setTimeout(maybeShowTip, 600);
+  if (!state.introSeen && !hasData()) openIntro();
+  else { if (!state.introSeen) { state.introSeen = true; store(); } checkPriceChanges(); setTimeout(maybeShowTip, 600); }
 })();
 </script>
 </body>
