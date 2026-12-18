@@ -144,6 +144,11 @@ main { padding: 16px; }
 .pricebtns button { padding: 12px; font-size: 15px; }
 .pricebtns button.link { align-self: center; }
 .accepted { color: var(--ok); font-size: 12px; font-weight: 600; }
+.tiplabel { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.tiptitle { margin: 2px 0 6px; font-size: 20px; }
+.tipbody { margin: 0 0 16px; line-height: 1.55; }
+.spot { outline: 3px solid var(--ok); outline-offset: 4px; border-radius: 10px; transition: outline-color .6s; }
+.spot.fade { outline-color: transparent; }
 .changerow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 2px 0 4px 8px; border-left: 2px solid var(--line); }
 .changerow[hidden], .addchange[hidden] { display: none; }
 .changerow input { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--input); color: var(--fg); width: 9em; }
@@ -259,7 +264,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
           <div class="rows" id="billRows"></div>
           <p><button type="button" id="addBill">+ Add bill</button></p>
         </div>
-        <div>
+        <div id="oneoffSection">
           <h3>One-off changes</h3>
           <p class="hint">Change a single payday or bill without changing the rest: a short pay week, time off with no pay, or a bigger bill than usual. Use 0 for no payment that day. A date that isn't normally a payday or due date adds an extra one.</p>
           <div class="rows" id="oneoffRows"></div>
@@ -274,6 +279,8 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
       <div class="group">
         <div class="item"><span>Theme</span><button type="button" id="btnTheme" aria-label="Switch theme"></button></div>
         <div class="item"><span>Months to show ahead</span><select id="monthsAhead"><option value="3">3 months</option><option value="6">6 months</option><option value="12">12 months</option></select></div>
+        <div class="item"><span>Tips (once or twice a week)</span><button type="button" id="btnTips"></button></div>
+        <button type="button" class="item" id="btnTipNow"><span>Show me a tip now</span><span class="chev">›</span></button>
         <div class="item"><span>Currency</span><select id="currency"><option value="$">$</option><option value="£">£</option><option value="€">€</option><option value="¥">¥</option><option value="₹">₹</option><option value="R">R</option></select></div>
       </div>
       <h3>Your data</h3>
@@ -314,6 +321,19 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
         <button type="button" class="primary" id="priceAccept">Accept new price</button>
         <button type="button" id="priceKeep">Keep the old price</button>
         <button type="button" class="link" id="priceLater">Remind me tomorrow</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheetback noprint" id="tipSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tipTitle">
+      <div class="sheethead"><span class="tiplabel">💡 Tip</span><button type="button" class="sheetx" id="tipClose" aria-label="Close">✕</button></div>
+      <h2 id="tipTitle" class="tiptitle"></h2>
+      <p class="tipbody" id="tipBody"></p>
+      <div class="pricebtns">
+        <button type="button" class="primary" id="tipShow">Show me</button>
+        <button type="button" id="tipOk">Got it</button>
+        <button type="button" class="link" id="tipOff">Turn off tips</button>
       </div>
     </div>
   </div>
@@ -784,7 +804,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
 
   // ---------- keep up with the date ----------
   let shownDay = isoToday();
-  const checkDay = () => { const d = isoToday(); if (d !== shownDay) { shownDay = d; renderViews(); checkPriceChanges(); } };
+  const checkDay = () => { const d = isoToday(); if (d !== shownDay) { shownDay = d; renderViews(); checkPriceChanges(); setTimeout(maybeShowTip, 600); } };
   setInterval(checkDay, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkDay(); if (document.getElementById('priceSheet').hidden) checkPriceChanges(); } });
 
@@ -810,7 +830,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   document.getElementById('importFile').addEventListener('change', (e) => {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
-    r.onload = () => { try { const v = JSON.parse(r.result); state = Object.assign(blank(), v); state.income = state.income || []; state.bills = state.bills || []; applyTheme(); renderEditor(); changed(); toast('Backup restored'); setTimeout(checkPriceChanges, 300); } catch (err) { toast('That file isn’t a calendar backup'); } };
+    r.onload = () => { try { const v = JSON.parse(r.result); state = Object.assign(blank(), v); state.income = state.income || []; state.bills = state.bills || []; applyTheme(); renderEditor(); changed(); renderTipsSetting(); toast('Backup restored'); setTimeout(checkPriceChanges, 300); } catch (err) { toast('That file isn’t a calendar backup'); } };
     r.readAsText(f); e.target.value = '';
   });
   document.getElementById('btnExample2').addEventListener('click', () => document.getElementById('btnExample').click());
@@ -891,6 +911,67 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     p.it.changeSnooze = iso(isoToday()); changed(); showNextPrice();
   });
 
+  // ---------- tips, once or twice a week ----------
+  const TIPS = [
+    { id: 'oneoff', title: 'One payday or bill different?', body: 'Use One-off changes on the Edit screen for a single date: a short pay week, time off with no pay, or one bigger bill. Pick it, set the date and amount (0 for nothing), and only that day changes. Everything after goes back to normal.', go: 'edit', target: '#oneoffSection' },
+    { id: 'price', title: 'Price going up for good?', body: 'Tap + Price change under any bill or pay on the Edit screen. Set the new amount and the date it starts. On that day the app asks you to accept the new price, keep the old one, or remind you tomorrow.', go: 'edit', target: '.addchange:not([hidden]), .changerow:not([hidden])' },
+    { id: 'tick', title: 'Tick bills off as they go out', body: 'On the Payments screen, tick the box next to a bill once it\u2019s paid. It shows as Paid, and the Next bills card on Home moves on to the next one.', go: 'payments', target: '#months' },
+    { id: 'history', title: 'See what\u2019s already gone out', body: 'Tap History on the Payments screen to see the last three months, newest first. Bills you haven\u2019t ticked show as Due, so you can spot anything you missed.', go: 'payments', target: '#tabs' },
+    { id: 'pattern', title: 'Pay changes week to week?', body: 'If your pay follows a pattern, like a roster, type the amounts in order with commas, for example 2300, 3600, 1800. Each payday uses the next amount and the pattern repeats.', go: 'edit', target: '#incomeRows' },
+    { id: 'payday', title: 'What\u2019s left after each payday', body: 'On Home, each payday shows the bills that come out before the next one, and what\u2019s left over. Red means that pay won\u2019t cover the bills in that stretch.', go: 'home', target: '#weeks' },
+    { id: 'timeline', title: 'Tap the dots on the timeline', body: 'On the Bills screen, the timeline shows every payment as a dot. Bigger dots cost more, green ones are income. Tap any dot to see its date and amount.', go: 'bills', target: '#chart' },
+    { id: 'perMonth', title: 'What each bill really costs', body: 'The Bills screen lists every bill with what it works out to per month, so weekly and quarterly bills are easy to compare. The total is your average monthly bills.', go: 'bills', target: 'table.bills' },
+    { id: 'backup', title: 'Back up now and then', body: 'Your details are only on this phone. In Settings, tap Back up data to save a file. If you change phones, Restore a backup puts everything back.', go: 'settings', target: '#btnExport' },
+    { id: 'theme', title: 'Light or dark', body: 'Switch between light and dark mode in Settings. Your choice is remembered.', go: 'settings', target: '#btnTheme' },
+    { id: 'months', title: 'See further ahead', body: 'In Settings you can show 3, 6 or 12 months ahead. Totals like Bills ahead and Left after bills change to match.', go: 'settings', target: '#monthsAhead' },
+    { id: 'title', title: 'Make it yours', body: 'Tap the title at the top of the app to rename it.', go: 'home', target: '#title' }
+  ];
+  const TIP_GAP_DAYS = 3;
+  let currentTip = null;
+  const tipsState = () => { state.tips = state.tips && typeof state.tips === 'object' ? state.tips : {}; if (!Array.isArray(state.tips.seen)) state.tips.seen = []; return state.tips; };
+  function nextTip() {
+    const t = tipsState();
+    let tip = TIPS.find((x) => !t.seen.includes(x.id));
+    if (!tip) { t.seen = []; tip = TIPS[0]; }
+    return tip;
+  }
+  function openTip(tip) {
+    currentTip = tip;
+    document.getElementById('tipTitle').textContent = tip.title;
+    document.getElementById('tipBody').textContent = tip.body;
+    document.getElementById('tipSheet').hidden = false;
+  }
+  function closeTip(markSeen) {
+    const t = tipsState();
+    if (markSeen && currentTip && !t.seen.includes(currentTip.id)) t.seen.push(currentTip.id);
+    t.lastShown = iso(isoToday());
+    document.getElementById('tipSheet').hidden = true;
+    changed();
+  }
+  function maybeShowTip() {
+    const t = tipsState();
+    if (t.off || !hasData()) return;
+    if (!document.getElementById('priceSheet').hidden || !document.getElementById('installSheet').hidden) return;
+    if (t.lastShown) { const days = Math.round((isoToday() - parse(t.lastShown)) / DAY); if (days < TIP_GAP_DAYS) return; }
+    openTip(nextTip());
+  }
+  function spotlight(sel) {
+    const target = document.querySelector(sel);
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.add('spot');
+    setTimeout(() => target.classList.add('fade'), 1800);
+    setTimeout(() => target.classList.remove('spot', 'fade'), 2600);
+  }
+  function renderTipsSetting() { document.getElementById('btnTips').textContent = tipsState().off ? 'Off' : 'On'; }
+  document.getElementById('tipShow').addEventListener('click', () => { const tip = currentTip; closeTip(true); go(tip.go); setTimeout(() => spotlight(tip.target), 350); });
+  document.getElementById('tipOk').addEventListener('click', () => closeTip(true));
+  document.getElementById('tipClose').addEventListener('click', () => closeTip(true));
+  document.getElementById('tipOff').addEventListener('click', () => { tipsState().off = true; closeTip(true); renderTipsSetting(); toast('Tips turned off. Turn them back on in Settings.'); });
+  document.getElementById('tipSheet').addEventListener('click', (e) => { if (e.target.id === 'tipSheet') closeTip(true); });
+  document.getElementById('btnTips').addEventListener('click', () => { const t = tipsState(); t.off = !t.off; renderTipsSetting(); changed(); });
+  document.getElementById('btnTipNow').addEventListener('click', () => openTip(nextTip()));
+
   // ---------- install button ----------
   const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   const ua = navigator.userAgent || '';
@@ -970,7 +1051,9 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   renderEditor();
   renderViews();
   go(location.hash.slice(1) || 'home', true);
+  renderTipsSetting();
   checkPriceChanges();
+  setTimeout(maybeShowTip, 600);
 })();
 </script>
 </body>
