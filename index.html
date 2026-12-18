@@ -167,6 +167,17 @@ main { padding: 16px; }
 @media (prefers-reduced-motion: no-preference) { .introslide.enter { animation: introIn .28s ease-out; } @keyframes introIn { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } } }
 .tiplabel { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
 .tiptitle { margin: 2px 0 6px; font-size: 20px; }
+.tipart { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px; margin: 8px 0 12px; }
+.tipart:empty { display: none; }
+.tipart svg { display: block; width: 100%; height: auto; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.tipart .t { fill: var(--fg); font-size: 11px; }
+.tipart .m { fill: var(--muted); font-size: 9.5px; }
+.tipart .b { font-weight: 700; }
+.tipart .ok { fill: var(--ok); }
+.tipart .bad { fill: var(--bad); }
+.tipart .box { fill: var(--panel); stroke: var(--line); }
+.tipart .ln { stroke: var(--muted); fill: none; }
+.tipart .okl { stroke: var(--ok); fill: none; }
 .tipbody { margin: 0 0 16px; line-height: 1.55; }
 .spot { outline: 3px solid var(--ok); outline-offset: 4px; border-radius: 10px; transition: outline-color .6s; }
 .spot.fade { outline-color: transparent; }
@@ -362,6 +373,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tipTitle">
       <div class="sheethead"><span class="tiplabel">💡 Tip</span><button type="button" class="sheetx" id="tipClose" aria-label="Close">✕</button></div>
       <h2 id="tipTitle" class="tiptitle"></h2>
+      <div class="tipart" id="tipArt" aria-hidden="true"></div>
       <p class="tipbody" id="tipBody"></p>
       <div class="pricebtns">
         <button type="button" class="primary" id="tipShow">Show me</button>
@@ -1021,6 +1033,80 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     { id: 'months', title: 'See further ahead', body: 'In Settings you can show 3, 6 or 12 months ahead. Totals like Bills ahead and Left after bills change to match.', go: 'settings', target: '#monthsAhead' },
     { id: 'title', title: 'Make it yours', body: 'Tap the title at the top of the app to rename it.', go: 'home', target: '#title' }
   ];
+
+  // small diagrams for each tip (viewBox 320 x 130, theme colours)
+  const svgWrap = (inner) => `<svg viewBox="0 0 320 130" role="img">${inner}</svg>`;
+  const pill = (x, y, w, h, txt, cls = 'box', tcls = 't') => `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><text class="${tcls}" x="${x + w / 2}" y="${y + h / 2 + 4}" text-anchor="middle">${txt}</text>`;
+  const TIP_ART = {
+    oneoff: () => {
+      const d = ['22 Dec', '29 Dec', '5 Jan', '12 Jan', '19 Jan'], a = ['+$2,299', '+$3,598', '+$0', '+$2,299', '+$3,598'];
+      let o = '';
+      d.forEach((dd, i) => {
+        const x = 8 + i * 62, hl = i === 2;
+        o += `<text class="m" x="${x + 28}" y="22" text-anchor="middle">${dd}</text>`;
+        o += `<rect class="box" x="${x}" y="30" width="56" height="40" rx="8" ${hl ? 'style="stroke:var(--bad);stroke-width:2"' : ''}/>`;
+        o += `<text class="t b ${hl ? 'bad' : 'ok'}" x="${x + 28}" y="54" text-anchor="middle">${a[i]}</text>`;
+      });
+      o += `<path class="ln" d="M132 78 v10" style="stroke:var(--bad)"/><text class="t bad b" x="132" y="102" text-anchor="middle">One-off: $0</text><text class="m" x="132" y="116" text-anchor="middle">Christmas break</text>`;
+      o += `<path class="ln" d="M194 80 v6 h118 v-6"/><text class="m" x="253" y="102" text-anchor="middle">Back to normal</text>`;
+      return svgWrap(o);
+    },
+    price: () => svgWrap(`
+      <path class="ln" d="M18 104 H306" />
+      <path d="M18 80 H170 V40 H306" fill="none" style="stroke:var(--c1);stroke-width:3;stroke-linejoin:round"/>
+      <text class="t b" x="24" y="72">$69</text><text class="t b" x="250" y="32">$100</text>
+      <path class="ln" d="M170 22 V104" stroke-dasharray="3 3"/>
+      <text class="m" x="170" y="120" text-anchor="middle">10 May</text>
+      <text class="m" x="94" y="120" text-anchor="middle">before</text><text class="m" x="238" y="120" text-anchor="middle">from then on</text>
+      <rect x="182" y="54" width="112" height="30" rx="8" style="fill:var(--ok)"/><text x="238" y="73" text-anchor="middle" style="fill:var(--bg);font-size:11px;font-weight:700">Accept new price?</text>`),
+    tick: () => {
+      const row = (y, day, name, amt, col, checked, tag) => `<text class="m" x="14" y="${y + 4}">${day}</text><circle cx="72" cy="${y}" r="5" style="fill:var(${col})"/><text class="t" x="84" y="${y + 4}">${name}</text>${tag ? `<rect x="${84 + name.length * 6.1 + 6}" y="${y - 8}" width="34" height="15" rx="7" style="fill:none;stroke:var(--ok)"/><text x="${84 + name.length * 6.1 + 23}" y="${y + 3}" text-anchor="middle" style="fill:var(--ok);font-size:9px">Paid</text>` : ''}<text class="t" x="262" y="${y + 4}" text-anchor="end">${amt}</text><rect x="276" y="${y - 9}" width="18" height="18" rx="4" style="${checked ? 'fill:var(--ok);stroke:var(--ok)' : 'fill:none;stroke:var(--muted)'}"/>${checked ? `<path d="M280 ${y} l4 4 l7 -8" style="stroke:var(--bg);stroke-width:2.2;fill:none"/>` : ''}`;
+      return svgWrap(`<rect class="box" x="6" y="10" width="308" height="110" rx="10"/>` + row(36, 'Mon 21', 'Rent', '$480', '--c1', true, true) + row(66, 'Sun 27', 'Streaming', '$18.99', '--c5', false, false) + row(96, 'Mon 28', 'Rent', '$480', '--c1', false, false));
+    },
+    history: () => svgWrap(pill(14, 10, 84, 26, 'Upcoming') + `<rect x="106" y="10" width="76" height="26" rx="13" style="fill:var(--fg)"/><text x="144" y="27" text-anchor="middle" style="fill:var(--bg);font-size:11px;font-weight:700">History</text>` + pill(190, 10, 92, 26, 'Everything') +
+      `<text class="t b" x="16" y="60">November</text>
+       <text class="t" x="16" y="84">Allianz</text><rect x="70" y="73" width="34" height="15" rx="7" style="fill:none;stroke:var(--ok)"/><text x="87" y="84" text-anchor="middle" style="fill:var(--ok);font-size:9px">Paid</text><text class="t" x="300" y="84" text-anchor="end">$189</text>
+       <text class="t" x="16" y="110">Phone</text><rect x="62" y="99" width="32" height="15" rx="7" style="fill:none;stroke:var(--bad)"/><text x="78" y="110" text-anchor="middle" style="fill:var(--bad);font-size:9px">Due</text><text class="t" x="300" y="110" text-anchor="end">$45</text>`),
+    pattern: () => {
+      let o = `<rect class="box" x="70" y="8" width="180" height="28" rx="8"/><text class="t b" x="160" y="26" text-anchor="middle">2300, 3600, 1800</text>`;
+      const v = ['$2,300', '$3,600', '$1,800', '$2,300', '$3,600'];
+      v.forEach((t, i) => { const x = 8 + i * 62; o += `<rect class="box" x="${x}" y="70" width="56" height="34" rx="8"/><text class="t b ok" x="${x + 28}" y="91" text-anchor="middle">${t}</text><text class="m" x="${x + 28}" y="120" text-anchor="middle">Week ${i + 1}</text>`; });
+      o += `<path class="ln" d="M110 38 L36 68 M160 38 L98 68 M210 38 L160 68"/><path class="okl" d="M222 66 q30 -24 60 0" stroke-dasharray="3 3"/><text class="m" x="252" y="50" text-anchor="middle">repeats</text>`;
+      return svgWrap(o);
+    },
+    payday: () => svgWrap(`
+      <text class="t b" x="14" y="22">Pay Thu 10 Dec</text><text class="t b ok" x="306" y="22" text-anchor="end">+$1,850</text>
+      <rect x="14" y="34" width="292" height="20" rx="6" style="fill:var(--ok);opacity:.85"/>
+      <rect x="14" y="64" width="92" height="20" rx="4" style="fill:var(--c0)"/><rect x="108" y="64" width="76" height="20" rx="4" style="fill:var(--c1)"/><rect x="186" y="64" width="30" height="20" rx="4" style="fill:var(--c2)"/><rect x="218" y="64" width="16" height="20" rx="4" style="fill:var(--c3)"/>
+      <rect x="236" y="64" width="70" height="20" rx="4" style="fill:none;stroke:var(--ok);stroke-dasharray:3 3"/>
+      <text class="m" x="125" y="102" text-anchor="middle">Bills before next payday: $1,415</text>
+      <text class="t b ok" x="271" y="102" text-anchor="middle">Left $435</text>
+      <text class="m" x="160" y="122" text-anchor="middle">Red means the pay won\u2019t cover them</text>`),
+    timeline: () => {
+      let o = '';
+      const lanes = [['Pay', '--ok', [6, 6, 6, 6]], ['Rent', '--c1', [5, 5, 5, 5, 5, 5, 5, 5]], ['Phone', '--c2', [2.5, 2.5, 2.5]], ['Power', '--c0', [4, 4]]];
+      lanes.forEach(([n, c, rs], i) => {
+        const y = 22 + i * 26;
+        o += `<text class="m" x="10" y="${y + 3}">${n}</text><path class="ln" d="M60 ${y} H310" style="stroke:var(--line)"/>`;
+        rs.forEach((r, k) => { const x = 70 + k * (230 / rs.length); o += `<circle cx="${x}" cy="${y}" r="${r}" style="fill:var(${c})"/>`; });
+      });
+      o += `<rect x="150" y="104" width="112" height="22" rx="6" class="box"/><text class="t" x="206" y="119" text-anchor="middle">Rent \u00b7 $480 \u00b7 Mon 21</text><path class="ln" d="M184 54 L196 103"/>`;
+      return svgWrap(o);
+    },
+    perMonth: () => svgWrap(pill(10, 44, 92, 40, '$480 weekly') + `<text class="m" x="160" y="58" text-anchor="middle">\u00d7 52 weeks</text><text class="m" x="160" y="74" text-anchor="middle">\u00f7 12 months</text><path class="ln" d="M110 64 H140 M180 64 H210" /><path class="ln" d="M204 58 l6 6 -6 6"/>` + `<rect x="216" y="44" width="96" height="40" rx="8" style="fill:none;stroke:var(--ok);stroke-width:2"/><text class="t b ok" x="264" y="68" text-anchor="middle">$2,080 / month</text><text class="m" x="160" y="112" text-anchor="middle">Weekly, monthly and yearly bills, side by side</text>`),
+    backup: () => {
+      const phone = (x, lbl) => `<rect class="box" x="${x}" y="22" width="52" height="86" rx="10"/><rect x="${x + 8}" y="34" width="36" height="8" rx="3" style="fill:var(--c0)"/><rect x="${x + 8}" y="48" width="36" height="8" rx="3" style="fill:var(--c1)"/><rect x="${x + 8}" y="62" width="24" height="8" rx="3" style="fill:var(--c2)"/><text class="m" x="${x + 26}" y="124" text-anchor="middle">${lbl}</text>`;
+      return svgWrap(phone(20, 'This phone') + `<path class="ln" d="M80 64 H118"/><path class="ln" d="M112 58 l6 6 -6 6"/><path class="box" d="M128 34 h44 l14 14 v52 h-58 z"/><text class="t b" x="157" y="76" text-anchor="middle">.json</text><text class="m" x="157" y="124" text-anchor="middle">Backup file</text><path class="ln" d="M194 64 H232"/><path class="ln" d="M226 58 l6 6 -6 6"/>` + phone(244, 'New phone'));
+    },
+    theme: () => svgWrap(`<rect x="20" y="14" width="140" height="100" rx="12" style="fill:#faf9f5;stroke:#e6e3da"/><rect x="160" y="14" width="140" height="100" rx="12" style="fill:#1c1b19;stroke:#3a3833"/><rect x="150" y="14" width="20" height="100" style="fill:#faf9f5"/><rect x="160" y="14" width="10" height="100" style="fill:#1c1b19"/>
+      <circle cx="90" cy="54" r="12" style="fill:#d9a033"/><g style="stroke:#d9a033;stroke-width:2.2">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const r1 = 17, r2 = 23, c = Math.cos(a * Math.PI / 180), s3 = Math.sin(a * Math.PI / 180); return `<line x1="${90 + r1 * c}" y1="${54 + r1 * s3}" x2="${90 + r2 * c}" y2="${54 + r2 * s3}"/>`; }).join('')}</g>
+      <path d="M236 40 a16 16 0 1 0 14 24 a12 12 0 1 1 -14 -24z" style="fill:#ecebe6"/>
+      <text x="90" y="100" text-anchor="middle" style="fill:#1f1e1b;font-size:11px;font-weight:700">Light</text><text x="230" y="100" text-anchor="middle" style="fill:#ecebe6;font-size:11px;font-weight:700">Dark</text>`),
+    months: () => svgWrap(pill(40, 12, 70, 26, '3 months') + `<rect x="120" y="12" width="80" height="26" rx="13" style="fill:var(--fg)"/><text x="160" y="29" text-anchor="middle" style="fill:var(--bg);font-size:11px;font-weight:700">6 months</text>` + pill(210, 12, 74, 26, '12 months') +
+      `<path class="ln" d="M20 80 H300" style="stroke:var(--line);stroke-width:6;stroke-linecap:round"/><path d="M20 80 H160" style="stroke:var(--ok);stroke-width:6;stroke-linecap:round"/>${['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'].map((m, i) => `<text class="m" x="${24 + i * 23.5}" y="100" text-anchor="middle">${m}</text>`).join('')}<text class="m" x="160" y="122" text-anchor="middle">Totals cover the months you choose</text>`),
+    title: () => svgWrap(`<rect class="box" x="14" y="24" width="292" height="70" rx="10"/><text x="30" y="62" style="fill:var(--fg);font-family:Georgia,serif;font-size:20px">Our money</text><rect x="146" y="44" width="2" height="24" style="fill:var(--ok)"/><path d="M270 50 l12 -12 6 6 -12 12 h-6 z" class="ln" style="stroke:var(--fg)"/><text class="m" x="30" y="82">Tap the title to rename it</text>`)
+  };
+
   const TIP_GAP_DAYS = 3;
   let currentTip = null;
   const tipsState = () => { state.tips = state.tips && typeof state.tips === 'object' ? state.tips : {}; if (!Array.isArray(state.tips.seen)) state.tips.seen = []; return state.tips; };
@@ -1034,6 +1120,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     currentTip = tip;
     document.getElementById('tipTitle').textContent = tip.title;
     document.getElementById('tipBody').textContent = tip.body;
+    document.getElementById('tipArt').innerHTML = TIP_ART[tip.id] ? TIP_ART[tip.id]() : '';
     document.getElementById('tipSheet').hidden = false;
   }
   function closeTip(markSeen) {
