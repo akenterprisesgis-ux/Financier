@@ -1,6 +1,6 @@
-// Finance Calendar: keeps the app working offline.
+// Billy Goat: keeps the app working offline.
 // Change VERSION whenever you upload new files, so phones pick up the update.
-const VERSION = 'finance-calendar-v8';
+const VERSION = 'billy-goat-v9';
 const FILES = [
   './',
   './index.html',

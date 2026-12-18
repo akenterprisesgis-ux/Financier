@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#faf9f5">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Bills">
+<meta name="apple-mobile-web-app-title" content="Billy Goat">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>Finance calendar</title>
+<title>Billy Goat</title>
 <style>
 :root {
   --fg: #1f1e1b; --muted: #6b6860; --bg: #faf9f5; --panel: #ffffff; --line: #e6e3da; --grid: #ece9e0; --input: #ffffff;
@@ -228,7 +228,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
 <div class="app">
   <header class="appbar">
     <div class="appbar-text">
-      <h1 id="title" contenteditable="true" spellcheck="false">My finance calendar</h1>
+      <h1 id="title" contenteditable="true" spellcheck="false">Billy Goat</h1>
       <p class="range" id="range"></p>
     </div>
     <button type="button" class="installbtn noprint" id="btnInstall" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span>Install</span></button>
@@ -410,7 +410,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   const DAY = 86400000;
 
   const hasData = () => state.income.concat(state.bills).some((r) => (r.name || '').trim() || (r.amount || '').toString().trim());
-  const blank = () => ({ title: 'My finance calendar', monthsAhead: 6, currency: '$', income: [], bills: [] });
+  const blank = () => ({ title: 'Billy Goat', monthsAhead: 6, currency: '$', income: [], bills: [] });
 
   const isoToday = () => { const n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); };
   const iso = (t) => new Date(t).toISOString().slice(0, 10);
@@ -420,7 +420,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     const nextDow = (dow) => { const x = new Date(t); x.setUTCDate(x.getUTCDate() + ((dow - x.getUTCDay() + 7) % 7)); return iso(+x); };
     const dom = (n) => iso(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), n));
     return {
-      title: 'Example finance calendar', monthsAhead: 6, currency: '$',
+      title: 'Billy Goat (example)', monthsAhead: 6, currency: '$',
       income: [{ name: 'Pay', amount: '1850', freq: 'fortnight', date: nextDow(4) }],
       bills: [
         { name: 'Rent', amount: '480', freq: 'week', date: nextDow(1) },
@@ -449,6 +449,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   const embedded = loadEmbedded();
   const stored = loadStored();
   let state = Object.assign(blank(), (stored && embedded ? ((stored.savedAt || 0) >= (embedded.savedAt || 0) ? stored : embedded) : (stored || embedded)) || {});
+  if (!state.title || state.title === 'My finance calendar') state.title = 'Billy Goat';
   state.income = Array.isArray(state.income) ? state.income : [];
   state.bills = Array.isArray(state.bills) ? state.bills : [];
 
@@ -559,7 +560,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     renderOneoffs();
     document.getElementById('monthsAhead').value = String(state.monthsAhead || 6);
     document.getElementById('currency').value = state.currency || '$';
-    document.getElementById('title').textContent = state.title || 'My finance calendar';
+    document.getElementById('title').textContent = state.title || 'Billy Goat';
   }
 
   let renderTimer;
@@ -568,7 +569,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
 
   // ---------- views ----------
   function renderViews() {
-    document.title = state.title || 'Finance calendar';
+    document.title = state.title || 'Billy Goat';
     const today = isoToday();
     const winStart = Date.UTC(new Date(today).getUTCFullYear(), new Date(today).getUTCMonth(), 1);
     const winEnd = addMonths(winStart, Number(state.monthsAhead) || 6, 1);
@@ -875,7 +876,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   document.getElementById('importFile').addEventListener('change', (e) => {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
-    r.onload = () => { try { const v = JSON.parse(r.result); state = Object.assign(blank(), v); state.income = state.income || []; state.bills = state.bills || []; applyTheme(); renderEditor(); changed(); renderTipsSetting(); toast('Backup restored'); setTimeout(checkPriceChanges, 300); } catch (err) { toast('That file isn’t a calendar backup'); } };
+    r.onload = () => { try { const v = JSON.parse(r.result); state = Object.assign(blank(), v); if (!state.title || state.title === 'My finance calendar') state.title = 'Billy Goat'; state.income = state.income || []; state.bills = state.bills || []; applyTheme(); renderEditor(); changed(); renderTipsSetting(); toast('Backup restored'); setTimeout(checkPriceChanges, 300); } catch (err) { toast('That file isn’t a calendar backup'); } };
     r.readAsText(f); e.target.value = '';
   });
   document.getElementById('btnExample2').addEventListener('click', () => document.getElementById('btnExample').click());
@@ -893,7 +894,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
   document.getElementById('addBill').addEventListener('click', () => { state.bills.push({ name: '', amount: '', freq: 'month', date: '' }); renderEditor(); changed(); const r = document.querySelectorAll('#billRows .erow input'); if (r.length) r[r.length - 3].focus(); });
   document.getElementById('monthsAhead').addEventListener('change', (e) => { state.monthsAhead = Number(e.target.value); changed(); });
   document.getElementById('currency').addEventListener('change', (e) => { state.currency = e.target.value; changed(); });
-  document.getElementById('title').addEventListener('input', (e) => { state.title = e.target.textContent.trim() || 'My finance calendar'; changed(); });
+  document.getElementById('title').addEventListener('input', (e) => { state.title = e.target.textContent.trim() || 'Billy Goat'; changed(); });
   document.getElementById('title').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
 
   let resizeTimer; window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (lastTimeline) drawTimeline(...lastTimeline); }, 120); });
@@ -966,7 +967,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     safe: '<svg viewBox="0 0 64 64"><rect x="18" y="8" width="28" height="48" rx="6"/><path d="M28 50h8"/><rect x="25" y="27" width="14" height="11" rx="2" class="accent"/><path class="accent" d="M28 27v-3a4 4 0 0 1 8 0v3"/></svg>'
   };
   const INTRO = [
-    { art: 'welcome', title: 'Welcome to your finance calendar', text: 'Every bill and payday in one place. See what\u2019s due next, and what\u2019s left after each pay.' },
+    { art: 'welcome', title: 'Welcome to Billy Goat', text: 'Every bill and payday in one place. See what\u2019s due next, and what\u2019s left after each pay.' },
     { art: 'add', title: 'Enter each bill once', text: 'Add the amount, how often it comes out, and any date it\u2019s due. The app works out every date after that, forever.' },
     { art: 'left', title: 'Know what\u2019s left', text: 'Home shows the next bills due, and what each payday leaves you once the bills before the next pay are covered.' },
     { art: 'tick', title: 'Tick them off', text: 'On Payments, tick each bill once it\u2019s paid. History shows the last three months, so nothing slips through.' },
