@@ -1,6 +1,6 @@
 // Finance Calendar: keeps the app working offline.
 // Change VERSION whenever you upload new files, so phones pick up the update.
-const VERSION = 'finance-calendar-v1';
+const VERSION = 'finance-calendar-v2';
 const FILES = [
   './',
   './index.html',

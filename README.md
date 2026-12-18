@@ -22,6 +22,9 @@ A phone can only install the app from a web address, so it needs hosting. GitHub
 
 ## Install it on your phone
 
+Open the link and tap the **Install** button at the top of the app. On Android Chrome it installs straight away. Everywhere else it shows the steps for that phone. You can also do it by hand:
+
+
 - **iPhone:** open the link in **Safari**, tap **Share**, then **Add to Home Screen**.
 - **Android:** open the link in **Chrome**, tap the **⋮** menu, then **Install app** (or **Add to Home screen**).
 
@@ -41,7 +44,7 @@ Your details are saved on the phone, inside the app, and never sent anywhere. Us
 
 ## Updating the app
 
-If you change any file, also change `VERSION` at the top of `service-worker.js` (for example to `finance-calendar-v2`), then upload. Phones pick up the new version the next time the app is opened with internet.
+If you change any file, also change `VERSION` at the top of `service-worker.js` (for example to `finance-calendar-v3`), then upload. Phones pick up the new version the next time the app is opened with internet.
 
 ## Without hosting
 

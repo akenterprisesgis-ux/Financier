@@ -135,6 +135,23 @@ main { padding: 16px; }
 .group .item select { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--input); color: var(--fg); }
 .group .item.danger { color: var(--bad); }
 .toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
+.appbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.appbar-text { min-width: 0; }
+.installbtn { display: inline-flex; align-items: center; gap: 6px; flex: none; margin-top: 2px; padding: 8px 14px; border-radius: 999px; border: none; background: var(--fg); color: var(--bg); font-weight: 600; font-size: 14px; }
+.installbtn[hidden] { display: none; }
+.installbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sheetback { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+.sheetback[hidden] { display: none; }
+.sheet { width: 100%; max-width: 560px; background: var(--panel); color: var(--fg); border-radius: 16px 16px 0 0; padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); max-height: 85vh; overflow: auto; }
+.sheethead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.sheethead h2 { margin: 0; }
+.sheetx { border: none; background: none; font-size: 18px; padding: 6px 10px; color: var(--muted); }
+.steps { margin: 8px 0 0; padding-left: 1.3em; line-height: 1.6; }
+.steps li { margin-bottom: 8px; }
+.sheet .tip2 { font-size: 13px; color: var(--muted); margin-top: 12px; line-height: 1.5; }
+.sheet .copyrow { display: flex; gap: 8px; margin-top: 10px; }
+.sheet .copyrow input { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--input); color: var(--fg); }
+.ico { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
 .chev { color: var(--muted); font-size: 20px; line-height: 1; }
 .editor { border: none; padding: 0; background: none; }
 @media print {
@@ -151,8 +168,11 @@ main { padding: 16px; }
 <body>
 <div class="app">
   <header class="appbar">
-    <h1 id="title" contenteditable="true" spellcheck="false">My finance calendar</h1>
-    <p class="range" id="range"></p>
+    <div class="appbar-text">
+      <h1 id="title" contenteditable="true" spellcheck="false">My finance calendar</h1>
+      <p class="range" id="range"></p>
+    </div>
+    <button type="button" class="installbtn noprint" id="btnInstall" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span>Install</span></button>
   </header>
 
   <main>
@@ -241,11 +261,21 @@ main { padding: 16px; }
         <button type="button" class="item" id="btnExample"><span>Load the example</span><span class="chev">›</span></button>
         <button type="button" class="item danger" id="btnClear"><span>Clear everything</span><span class="chev">›</span></button>
       </div>
+      <div class="group" id="installGroup" hidden>
+        <button type="button" class="item" id="btnInstall2"><span>Install the app on this phone</span><span class="chev">›</span></button>
+      </div>
       <h3>Add to your home screen</h3>
       <p class="note"><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen.<br><b>Android:</b> in Chrome, tap the ⋮ menu, then Install app or Add to Home screen.</p>
       <p class="foot" id="foot"></p>
     </section>
   </main>
+
+  <div class="sheetback noprint" id="installSheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheethead"><h2 id="sheetTitle">Install the app</h2><button type="button" class="sheetx" id="sheetClose" aria-label="Close">✕</button></div>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
 
   <nav class="tabbar noprint" aria-label="Sections">
     <button type="button" data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg><span>Home</span></button>
@@ -709,6 +739,74 @@ main { padding: 16px; }
   }
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
   window.addEventListener('hashchange', () => go(location.hash.slice(1), true));
+
+  // ---------- install button ----------
+  const standalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  const ua = navigator.userAgent || '';
+  const isIOS = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && 'ontouchend' in document);
+  const isAndroid = /android/i.test(ua);
+  const inAppBrowser = /FBAN|FBAV|Instagram|Line\/|Messenger|Snapchat|TikTok|wv\)|; wv|GSA\/|Claude/i.test(ua);
+  const isIOSSafari = isIOS && /safari/i.test(ua) && !/crios|fxios|edgios|opios/i.test(ua) && !inAppBrowser;
+  let deferredPrompt = null;
+  const installBtns = [document.getElementById('btnInstall')];
+  const installGroup = document.getElementById('installGroup');
+  function showInstall(show) {
+    installBtns.forEach((b) => { b.hidden = !show; });
+    installGroup.hidden = !show;
+  }
+  function openSheet() {
+    const body = document.getElementById('sheetBody');
+    body.replaceChildren();
+    const url = location.href.split('#')[0];
+    const add = (html) => { const d = document.createElement('div'); d.innerHTML = html; body.appendChild(d); };
+    if (location.protocol === 'file:') {
+      add('<p>This copy is a file on your device, so it can\u2019t be installed. Open the app from its web link instead, then tap Install.</p>');
+    } else if (inAppBrowser) {
+      add('<p>You\u2019ve opened this inside another app, which can\u2019t install apps. Open it in your phone\u2019s browser first:</p>' +
+        '<ol class="steps"><li>Tap the <span class="ico">\u22ee</span> or <span class="ico">\u2026</span> menu (top or bottom corner).</li>' +
+        '<li>Choose <b>Open in browser</b>' + (isIOS ? ' or <b>Open in Safari</b>' : ' or <b>Open in Chrome</b>') + '.</li>' +
+        '<li>Then tap <b>Install</b> again.</li></ol>');
+      add('<p class="tip2">Or copy the link and paste it into ' + (isIOS ? 'Safari' : 'Chrome') + ':</p>');
+    } else if (isIOS && !isIOSSafari) {
+      add('<p>On iPhone, apps can only be added from <b>Safari</b>. Copy the link below, open Safari, paste it, then tap Install again.</p>');
+    } else if (isIOS) {
+      add('<ol class="steps"><li>Tap the <b>Share</b> button <span class="ico">\u2b06\ufe0e</span> at the bottom of Safari (top on iPad).</li>' +
+        '<li>Scroll down and tap <b>Add to Home Screen</b>.</li>' +
+        '<li>Tap <b>Add</b>. The app appears on your home screen.</li></ol>');
+    } else if (isAndroid) {
+      add('<ol class="steps"><li>Tap Chrome\u2019s <span class="ico">\u22ee</span> menu (top right).</li>' +
+        '<li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>' +
+        '<li>Tap <b>Install</b>. The app appears with your other apps.</li></ol>' +
+        '<p class="tip2">Using Samsung Internet? Tap <span class="ico">\u2261</span>, then <b>Add page to</b>, then <b>Home screen</b>. If you don\u2019t see any of these, open the link in Chrome.</p>');
+    } else {
+      add('<p>In Chrome or Edge on a computer, click the install icon at the right of the address bar, or open the browser menu and choose <b>Install</b>.</p>');
+    }
+    if (location.protocol !== 'file:') {
+      const row = document.createElement('div'); row.className = 'copyrow';
+      const inp = document.createElement('input'); inp.readOnly = true; inp.value = url; inp.setAttribute('aria-label', 'App link');
+      const cp = document.createElement('button'); cp.type = 'button'; cp.textContent = 'Copy link';
+      cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { inp.select(); document.execCommand && document.execCommand('copy'); toast('Link copied'); } });
+      row.append(inp, cp); body.appendChild(row);
+    }
+    document.getElementById('installSheet').hidden = false;
+  }
+  async function doInstall() {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      try { const r = await deferredPrompt.userChoice; if (r && r.outcome === 'accepted') showInstall(false); } catch (e) {}
+      deferredPrompt = null;
+      return;
+    }
+    openSheet();
+  }
+  document.getElementById('btnInstall').addEventListener('click', doInstall);
+  document.getElementById('btnInstall2').addEventListener('click', doInstall);
+  document.getElementById('sheetClose').addEventListener('click', () => { document.getElementById('installSheet').hidden = true; });
+  document.getElementById('installSheet').addEventListener('click', (e) => { if (e.target.id === 'installSheet') e.currentTarget.hidden = true; });
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; if (!standalone()) showInstall(true); });
+  window.addEventListener('appinstalled', () => { deferredPrompt = null; showInstall(false); toast('Installed. Open it from your home screen.'); });
+  // Show the button everywhere it isn't installed yet; tapping it installs or explains how.
+  showInstall(!standalone());
 
   // ---------- works offline once installed ----------
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
