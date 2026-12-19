@@ -120,7 +120,7 @@ html, body { -webkit-tap-highlight-color: transparent; }
 main { padding: 16px; }
 .screen > h2:first-child { margin-top: 4px; }
 .block { margin-top: 22px; }
-#cards { gap: 10px; margin-top: 12px; }
+#cards { gap: 10px; margin-top: 12px; grid-template-columns: 1fr 1fr; }
 #cards .card { padding: 12px 14px; }
 #cards .label { font-size: 12px; margin-bottom: 2px; }
 #cards .big { font-size: 22px; line-height: 1.2; }
@@ -695,9 +695,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     }
     const whole = (v) => money(Math.round(v));
     card('Next pay', ni ? whole(ni.amount) : 'None', ni ? fmtDay(ni.when) : 'Nothing coming up', 'in');
-    card(`Bills to end of ${MON[endShown.getUTCMonth()]}`, whole(billTotal), 'From today');
-    const lc = el('div', 'card'); const lb = el('div', 'big', whole(left)); lb.style.color = left >= 0 ? 'var(--ok)' : 'var(--bad)';
-    lc.append(el('div', 'label', 'Left after bills'), lb, el('div', 'sub', 'Before food and fuel')); cards.appendChild(lc);
+
     card('Bills per month', whole(perMonth), 'On average');
 
     // paydays
@@ -1047,7 +1045,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
     { id: 'perMonth', title: 'What each bill really costs', body: 'The Bills screen lists every bill with what it works out to per month, so weekly and quarterly bills are easy to compare. The total is your average monthly bills.', go: 'bills', target: 'table.bills' },
     { id: 'backup', title: 'Back up now and then', body: 'Your details are only on this phone. In Settings, tap Back up data to save a file. If you change phones, Restore a backup puts everything back.', go: 'settings', target: '#btnExport' },
     { id: 'theme', title: 'Light or dark', body: 'Switch between light and dark mode in Settings. Your choice is remembered.', go: 'settings', target: '#btnTheme' },
-    { id: 'months', title: 'See further ahead', body: 'In Settings you can show 3, 6 or 12 months ahead. Totals like Bills ahead and Left after bills change to match.', go: 'settings', target: '#monthsAhead' },
+    { id: 'months', title: 'See further ahead', body: 'In Settings you can show 3, 6 or 12 months ahead. The timeline and the Payments screen change to match', go: 'settings', target: '#monthsAhead' },
     { id: 'title', title: 'Make it yours', body: 'Tap the title at the top of the app to rename it.', go: 'home', target: '#title' }
   ];
 
@@ -1120,7 +1118,7 @@ button.link { border: none; background: none; color: var(--muted); padding: 2px 
       <path d="M236 40 a16 16 0 1 0 14 24 a12 12 0 1 1 -14 -24z" style="fill:#ecebe6"/>
       <text x="90" y="100" text-anchor="middle" style="fill:#1f1e1b;font-size:11px;font-weight:700">Light</text><text x="230" y="100" text-anchor="middle" style="fill:#ecebe6;font-size:11px;font-weight:700">Dark</text>`),
     months: () => svgWrap(pill(40, 12, 70, 26, '3 months') + `<rect x="120" y="12" width="80" height="26" rx="13" style="fill:var(--fg)"/><text x="160" y="29" text-anchor="middle" style="fill:var(--bg);font-size:11px;font-weight:700">6 months</text>` + pill(210, 12, 74, 26, '12 months') +
-      `<path class="ln" d="M20 80 H300" style="stroke:var(--line);stroke-width:6;stroke-linecap:round"/><path d="M20 80 H160" style="stroke:var(--ok);stroke-width:6;stroke-linecap:round"/>${['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'].map((m, i) => `<text class="m" x="${24 + i * 23.5}" y="100" text-anchor="middle">${m}</text>`).join('')}<text class="m" x="160" y="122" text-anchor="middle">Totals cover the months you choose</text>`),
+      `<path class="ln" d="M20 80 H300" style="stroke:var(--line);stroke-width:6;stroke-linecap:round"/><path d="M20 80 H160" style="stroke:var(--ok);stroke-width:6;stroke-linecap:round"/>${['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'].map((m, i) => `<text class="m" x="${24 + i * 23.5}" y="100" text-anchor="middle">${m}</text>`).join('')}<text class="m" x="160" y="122" text-anchor="middle">Shows the months you choose</text>`),
     title: () => svgWrap(`<rect class="box" x="14" y="24" width="292" height="70" rx="10"/><text x="30" y="62" style="fill:var(--fg);font-family:Georgia,serif;font-size:20px">Our money</text><rect x="146" y="44" width="2" height="24" style="fill:var(--ok)"/><path d="M270 50 l12 -12 6 6 -12 12 h-6 z" class="ln" style="stroke:var(--fg)"/><text class="m" x="30" y="82">Tap the title to rename it</text>`)
   };
 
