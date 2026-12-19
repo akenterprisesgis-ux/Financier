@@ -1,6 +1,6 @@
-# Billy Goat
+# Billy
 
-Billy Goat is a bills and pay calendar that installs on your phone like an app. It shows what's due next, what's left after each payday, every bill and its cost per month, a payment history you can tick off, and a timeline. It works offline, and everything stays on your phone.
+Billy is a bills and pay calendar that installs on your phone like an app. It shows what's due next, what's left after each payday, every bill and its cost per month, a payment history you can tick off, and a timeline. It works offline, and everything stays on your phone.
 
 ## What's in this folder
 
