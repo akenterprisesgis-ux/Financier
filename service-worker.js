@@ -1,6 +1,6 @@
 // Billy Goat: keeps the app working offline.
 // Change VERSION whenever you upload new files, so phones pick up the update.
-const VERSION = 'billy-goat-v9';
+const VERSION = 'billy-goat-v10';
 const FILES = [
   './',
   './index.html',
