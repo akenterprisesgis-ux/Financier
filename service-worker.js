@@ -1,6 +1,6 @@
 // Billy: keeps the app working offline.
 // Change VERSION whenever you upload new files, so phones pick up the update.
-const VERSION = 'billy-v11';
+const VERSION = 'billy-v12';
 const FILES = [
   './',
   './index.html',
